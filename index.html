@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perfume Studio</title>
+<style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+        font-family: 'Pretendard', -apple-system, sans-serif;
+        background: #faf7f2;
+        color: #2b2620;
+    }
+    a { text-decoration: none; color: inherit; }
+    .hidden { display: none !important; }
+
+    /* ---- 전체 레이아웃 ---- */
+    .layout { display: flex; height: 100vh; }
+
+    /* ---- 사이드바 (공통) ---- */
+    .sidebar {
+        width: 240px;
+        flex-shrink: 0;
+        background: #fff;
+        border-right: 1px solid #ece4d6;
+        padding: 20px 16px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .sidebar-top { display: flex; flex-direction: column; gap: 10px; }
+    .back-btn {
+        align-self: flex-start;
+        background: none; border: none;
+        color: #8a8072; font-size: 0.85rem;
+        cursor: pointer; padding: 4px 0;
+    }
+    .back-btn:hover { color: #b08d57; }
+    .sidebar-title { font-weight: 600; font-size: 0.95rem; color: #6b6153; }
+    .character-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+    .character-list-empty { color: #b5aa98; font-size: 0.82rem; padding: 8px 4px; }
+    .character-item {
+        display: flex; flex-direction: column;
+        padding: 10px 12px; border-radius: 8px;
+        border: 1px solid #ece4d6; font-size: 0.85rem;
+    }
+    .character-item:hover { background: #faf3e6; border-color: #e2d3b3; }
+    .character-item-name { font-weight: 600; }
+    .character-item-date { font-size: 0.72rem; color: #b5aa98; margin-top: 2px; }
+
+    /* ---- 콘텐츠 영역 ---- */
+    .content { flex: 1; min-width: 0; }
+
+    /* ---- 홈 화면 ---- */
+    .home-main { height: 100vh; overflow-y: auto; padding: 32px 40px; }
+    .home-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+    .home-header h1 { font-size: 1.5rem; }
+    .user-info { font-size: 0.85rem; color: #8a8072; }
+    .stage-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 900px; }
+    .stage-card {
+        display: block; background: #fff; border: 1px solid #ece4d6;
+        border-radius: 16px; padding: 28px 24px;
+        transition: box-shadow 0.15s, transform 0.15s;
+    }
+    .stage-card:hover { box-shadow: 0 4px 16px rgba(176,141,87,0.15); transform: translateY(-2px); }
+    .stage-card-disabled { opacity: 0.5; cursor: not-allowed; }
+    .stage-card-disabled:hover { box-shadow: none; transform: none; }
+    .stage-card-num { font-size: 0.78rem; color: #b08d57; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .stage-card-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; }
+    .stage-card-desc { font-size: 0.88rem; color: #8a8072; line-height: 1.5; }
+
+    /* ---- 1단계 화면 ---- */
+    .stage1-content { display: flex; height: 100vh; }
+    .form-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #ece4d6; overflow: hidden; }
+    .form-topbar { flex-shrink: 0; display: flex; gap: 10px; padding: 18px 24px; border-bottom: 1px solid #ece4d6; background: #fff; }
+    #char-name { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #ddd2bd; font-size: 1rem; }
+    #save-btn {
+        padding: 10px 20px; border: none; border-radius: 8px;
+        background: #b08d57; color: #fff; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    #save-btn:hover { background: #9c7a48; }
+    #save-btn:disabled { background: #ccc; cursor: not-allowed; }
+    .form-scroll { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 26px; }
+    .form-section h3 { font-size: 0.95rem; margin: 0 0 10px; display: flex; align-items: baseline; gap: 6px; }
+    .form-section .hint { font-size: 0.72rem; color: #b5aa98; font-weight: 400; }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 8px 16px; border-radius: 999px; border: 1px solid #ddd2bd; background: #fff; font-size: 0.85rem; cursor: pointer; color: #6b6153; }
+    .chip:hover { border-color: #b08d57; }
+    .chip.selected { background: #b08d57; border-color: #b08d57; color: #fff; }
+    #mood-text { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #ddd2bd; font-family: inherit; font-size: 0.9rem; resize: vertical; }
+    .error-box { background: #fdeceb; color: #b3392c; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; }
+
+    .result-panel { width: 360px; flex-shrink: 0; padding: 24px; overflow-y: auto; background: #fffdf9; }
+    .result-title { font-size: 1rem; margin: 0 0 16px; }
+    .loading-box, .result-empty { color: #b5aa98; font-size: 0.85rem; text-align: center; padding: 40px 10px; line-height: 1.6; }
+    .result-list { display: flex; flex-direction: column; gap: 14px; }
+    .perfume-card { display: flex; gap: 12px; background: #fff; border: 1px solid #ece4d6; border-radius: 12px; padding: 14px; }
+    .perfume-icon { flex-shrink: 0; width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+    .perfume-info { flex: 1; min-width: 0; }
+    .perfume-brand { font-size: 0.72rem; color: #b08d57; font-weight: 700; }
+    .perfume-name { font-size: 1rem; font-weight: 700; margin: 2px 0 6px; }
+    .perfume-notes { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; color: #8a8072; margin-bottom: 8px; }
+    .perfume-notes b { color: #6b6153; margin-right: 4px; }
+    .perfume-reason { font-size: 0.85rem; line-height: 1.5; margin-bottom: 8px; }
+    .perfume-search-link { font-size: 0.78rem; color: #4a9ad8; }
+    .perfume-search-link:hover { text-decoration: underline; }
+
+    /* ---- 사이드바: 조합 목록 (2단계) ---- */
+    .sidebar-section-title { font-weight: 600; font-size: 0.8rem; color: #b5aa98; margin-top: 6px; letter-spacing: 0.02em; }
+
+    /* ---- 2단계 화면 ---- */
+    .stage2-content { display: flex; height: 100vh; }
+    .lib-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #ece4d6; overflow: hidden; }
+    .lib-topbar { flex-shrink: 0; display: flex; gap: 10px; padding: 18px 24px; border-bottom: 1px solid #ece4d6; background: #fff; }
+    #comp-name { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #ddd2bd; font-size: 1rem; }
+    #comp-save-btn {
+        padding: 10px 20px; border: none; border-radius: 8px;
+        background: #b08d57; color: #fff; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    #comp-save-btn:hover { background: #9c7a48; }
+    #comp-save-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+    .lib-filters { flex-shrink: 0; padding: 18px 24px; border-bottom: 1px solid #ece4d6; background: #fffdf9; display: flex; flex-direction: column; gap: 12px; max-height: 40vh; overflow-y: auto; }
+    .filter-row { display: flex; align-items: flex-start; gap: 10px; }
+    .filter-row-label { flex-shrink: 0; width: 64px; font-size: 0.8rem; color: #8a8072; font-weight: 600; padding-top: 8px; }
+    .filter-chip-group { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+    .filter-chip {
+        padding: 5px 12px; border-radius: 999px; border: 1px solid #ddd2bd; background: #fff;
+        font-size: 0.78rem; cursor: pointer; color: #6b6153;
+    }
+    .filter-chip:hover { border-color: #b08d57; }
+    .filter-chip.selected { background: #6b6153; border-color: #6b6153; color: #fff; }
+    .filter-clear-btn { font-size: 0.75rem; color: #b08d57; background: none; border: none; cursor: pointer; padding: 8px 0 0; align-self: flex-start; }
+    .filter-clear-btn:hover { text-decoration: underline; }
+
+    .lib-grid-wrap { flex: 1; overflow-y: auto; padding: 20px 24px; }
+    .lib-grid-count { font-size: 0.78rem; color: #b5aa98; margin-bottom: 12px; }
+    .ingredient-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .ingredient-card {
+        position: relative; background: #fff; border: 1px solid #ece4d6; border-radius: 12px;
+        padding: 14px 12px; cursor: default; transition: box-shadow 0.15s, transform 0.15s;
+    }
+    .ingredient-card:hover { box-shadow: 0 4px 14px rgba(176,141,87,0.18); transform: translateY(-2px); border-color: #ddd2bd; }
+    .ingredient-swatch { width: 34px; height: 34px; border-radius: 50%; margin-bottom: 10px; }
+    .ingredient-card-name { font-weight: 700; font-size: 0.92rem; }
+    .ingredient-card-korean { font-size: 0.78rem; color: #8a8072; margin-top: 1px; }
+    .ingredient-card-accords { font-size: 0.7rem; color: #b08d57; margin-top: 6px; }
+    .ingredient-empty { color: #b5aa98; font-size: 0.85rem; padding: 30px 10px; text-align: center; grid-column: 1 / -1; }
+
+    /* ---- 향료 상세 팝오버 ---- */
+    .ingredient-popover {
+        position: fixed; z-index: 50; width: 300px; background: #fff; border: 1px solid #ece4d6;
+        border-radius: 14px; box-shadow: 0 10px 32px rgba(43,38,32,0.18); padding: 18px;
+        display: none; flex-direction: column; gap: 10px;
+    }
+    .ingredient-popover.visible { display: flex; }
+    .popover-header { display: flex; align-items: baseline; gap: 8px; }
+    .popover-name { font-size: 1.05rem; font-weight: 700; }
+    .popover-korean { font-size: 0.82rem; color: #8a8072; }
+    .popover-tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .popover-tag { font-size: 0.7rem; padding: 3px 9px; border-radius: 999px; background: #f4ede0; color: #6b6153; }
+    .popover-summary { font-size: 0.84rem; line-height: 1.55; color: #4a4238; }
+    .popover-meta-row { font-size: 0.76rem; color: #8a8072; display: flex; flex-direction: column; gap: 3px; }
+    .popover-bars { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+    .popover-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: #8a8072; }
+    .popover-bar-label { width: 44px; flex-shrink: 0; }
+    .popover-bar-track { flex: 1; height: 6px; border-radius: 999px; background: #f0e9db; overflow: hidden; }
+    .popover-bar-fill { height: 100%; border-radius: 999px; background: #b08d57; }
+    .popover-add-row { display: flex; gap: 6px; margin-top: 4px; }
+    .popover-add-btn {
+        flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid #ddd2bd; background: #fff;
+        font-size: 0.78rem; font-weight: 600; cursor: pointer; color: #6b6153;
+    }
+    .popover-add-btn:hover { background: #b08d57; border-color: #b08d57; color: #fff; }
+    .popover-add-btn.added { background: #6b6153; border-color: #6b6153; color: #fff; cursor: default; }
+
+    /* ---- 2단계 우측: 조합 패널 ---- */
+    .comp-panel { width: 340px; flex-shrink: 0; padding: 24px; overflow-y: auto; background: #fffdf9; display: flex; flex-direction: column; gap: 22px; }
+    .comp-section-title { font-size: 0.88rem; font-weight: 700; margin: 0 0 10px; color: #6b6153; }
+    .comp-slot-list { display: flex; flex-direction: column; gap: 8px; min-height: 30px; }
+    .comp-slot-empty { color: #c7bda8; font-size: 0.78rem; padding: 6px 2px; }
+    .comp-slot-item {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        background: #fff; border: 1px solid #ece4d6; border-radius: 8px; padding: 8px 12px; font-size: 0.84rem;
+    }
+    .comp-slot-item-name { font-weight: 600; }
+    .comp-slot-item-korean { font-size: 0.72rem; color: #b5aa98; margin-left: 4px; }
+    .comp-slot-remove { background: none; border: none; color: #c7bda8; cursor: pointer; font-size: 1rem; line-height: 1; padding: 2px 4px; }
+    .comp-slot-remove:hover { color: #b3392c; }
+</style>
+<style>
+    .new-comp-btn { background:#b08d57; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; cursor:pointer; }
+    .new-comp-btn:hover { background:#9a7a4a; }
+    .local-note { font-size:0.72rem; color:#b5aa98; line-height:1.4; }
+</style>
+</head>
+<body>
+
+<div class="layout" id="layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-top">
+            <button id="back-btn" class="back-btn hidden" onclick="location.hash='#/'">← 뒤로가기</button>
+            <div class="sidebar-title">📁 file</div>
+        </div>
+        <a href="#/stage2" class="new-comp-btn" style="text-align:center">+ 새 조합</a>
+        <div class="sidebar-section-title">내 조합</div>
+        <div id="composition-list" class="character-list">
+            <div class="character-list-empty">불러오는 중...</div>
+        </div>
+        <div class="local-note">조합은 이 브라우저에만 저장돼요. 기기·브라우저가 바뀌면 보이지 않아요.</div>
+    </aside>
+
+    <div class="content">
+        <main id="home-screen" class="home-main hidden">
+            <header class="home-header"><h1>Perfume Studio</h1></header>
+            <div class="stage-cards">
+                <a href="#/stage2" class="stage-card">
+                    <div class="stage-card-num">직접 조합하기</div>
+                    <div class="stage-card-title">향료 라이브러리</div>
+                    <div class="stage-card-desc">태그로 필터링해서 나만의 향수를 직접 조합해요.</div>
+                </a>
+            </div>
+        </main>
+
+        <section id="stage2-screen" class="stage2-content hidden">
+            <div class="lib-panel">
+                <div class="lib-topbar">
+                    <input type="text" id="comp-name" placeholder="향수 조합 이름" maxlength="60">
+                    <button id="comp-save-btn">저장</button>
+                </div>
+
+                <div class="lib-filters">
+                    <div id="comp-error-box" class="error-box hidden"></div>
+                    <div class="filter-row">
+                        <div class="filter-row-label">어코드</div>
+                        <div id="filter-accords" class="filter-chip-group"></div>
+                    </div>
+                    <div class="filter-row">
+                        <div class="filter-row-label">계절</div>
+                        <div id="filter-seasons" class="filter-chip-group"></div>
+                    </div>
+                    <div class="filter-row">
+                        <div class="filter-row-label">시간</div>
+                        <div id="filter-times" class="filter-chip-group"></div>
+                    </div>
+                    <div class="filter-row">
+                        <div class="filter-row-label">무드</div>
+                        <div id="filter-moods" class="filter-chip-group"></div>
+                    </div>
+                    <button id="filter-clear-btn" class="filter-clear-btn">필터 초기화</button>
+                </div>
+
+                <div class="lib-grid-wrap">
+                    <div id="lib-grid-count" class="lib-grid-count"></div>
+                    <div id="ingredient-grid" class="ingredient-grid"></div>
+                </div>
+            </div>
+
+            <div class="comp-panel">
+                <div>
+                    <h3 class="comp-section-title">Top</h3>
+                    <div id="comp-top-list" class="comp-slot-list"><div class="comp-slot-empty">아직 담긴 향료가 없어요.</div></div>
+                </div>
+                <div>
+                    <h3 class="comp-section-title">Middle</h3>
+                    <div id="comp-middle-list" class="comp-slot-list"><div class="comp-slot-empty">아직 담긴 향료가 없어요.</div></div>
+                </div>
+                <div>
+                    <h3 class="comp-section-title">Base</h3>
+                    <div id="comp-base-list" class="comp-slot-list"><div class="comp-slot-empty">아직 담긴 향료가 없어요.</div></div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div id="ingredient-popover" class="ingredient-popover"></div>
+
+<script>
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+}
+
+// ---------- CSV 로드 (ingredients.csv, 같은 폴더) ----------
+function parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const rows = []; let row = [], cur = '', inQ = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQ) {
+            if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else inQ = false; }
+            else cur += c;
+        } else if (c === '"') inQ = true;
+        else if (c === ',') { row.push(cur); cur = ''; }
+        else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+        else if (c !== '\r') cur += c;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(r => r.some(v => v.trim() !== ''));
+}
+function splitBy(v, sep) { return (v || '').split(sep).map(s => s.trim()).filter(Boolean); }
+
+async function loadIngredientsCsv() {
+    const res = await fetch('ingredients.csv');
+    if (!res.ok) throw new Error('ingredients.csv를 찾을 수 없어요 (HTTP ' + res.status + ')');
+    const rows = parseCsv(await res.text());
+    const head = rows.shift().map(h => h.trim());
+    return rows.map((r, i) => {
+        const o = {}; head.forEach((h, j) => o[h] = (r[j] || '').trim());
+        return {
+            id: i,
+            name: o.name, korean_name: o.korean_name, summary: o.summary,
+            seasons: splitBy(o.season, ','), times: splitBy(o.time, ','),
+            notes: { top: +o.top || 0, middle: +o.middle || 0, base: +o.base || 0 },
+            accords: splitBy(o.accords, '|'), moods: splitBy(o.mood, '|'),
+            compatible_notes: splitBy(o.compatible_notes, '|')
+        };
+    });
+}
+
+function buildMeta(list) {
+    const seasonOrder = ['봄','여름','가을','겨울','사계절'];
+    const timeOrder = ['새벽','아침','오후','저녁','밤'];
+    const collect = k => [...new Set(list.flatMap(i => i[k]))];
+    const byOrder = order => (a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b));
+    return {
+        accords: collect('accords').sort(),
+        seasons: collect('seasons').sort(byOrder(seasonOrder)),
+        times: collect('times').sort(byOrder(timeOrder)),
+        moods: collect('moods').sort()
+    };
+}
+
+// ---------- 조합 저장소 (localStorage) ----------
+const Store = {
+    KEY: 'perfume_compositions_v1',
+    all() {
+        try { return JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { return []; }
+    },
+    get(id) { return this.all().find(c => String(c.id) === String(id)) || null; },
+    save(c) {
+        const list = this.all();
+        let id = c.id;
+        if (id) {
+            const idx = list.findIndex(x => String(x.id) === String(id));
+            if (idx < 0) throw new Error('수정하려는 조합을 찾을 수 없습니다.');
+            list[idx] = { ...list[idx], name: c.name, top: c.top, middle: c.middle, base: c.base };
+        } else {
+            id = list.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1;
+            list.push({ id, name: c.name, created_at: new Date().toISOString(), top: c.top, middle: c.middle, base: c.base });
+        }
+        try { localStorage.setItem(this.KEY, JSON.stringify(list)); }
+        catch (e) { throw new Error('이 브라우저에서는 저장할 수 없어요. (시크릿 모드이거나 저장소가 막혀 있을 수 있어요)'); }
+        return id;
+    }
+};
+
+function loadCompositionSidebar() {
+    const listEl = document.getElementById('composition-list');
+    const comps = Store.all().slice().reverse();
+    if (comps.length === 0) {
+        listEl.innerHTML = '<div class="character-list-empty">아직 만든 조합이 없어요.</div>';
+        return;
+    }
+    listEl.innerHTML = comps.map(c => `
+        <a class="character-item" href="#/stage2/${c.id}">
+            <span class="character-item-name">${escapeHtml(c.name)}</span>
+            <span class="character-item-date">${(c.created_at || '').slice(0, 10)}</span>
+        </a>`).join('');
+}
+
+// ---------- 해시 라우팅 (#/ , #/stage2 , #/stage2/3) ----------
+const path = location.hash.replace(/^#/, '') || '/';
+const isStage2 = path.startsWith('/stage2');
+const m = path.match(/^\/stage2\/(\d+)/);
+let compositionId = m ? m[1] : null;
+
+document.getElementById('home-screen').classList.toggle('hidden', isStage2);
+document.getElementById('stage2-screen').classList.toggle('hidden', !isStage2);
+document.getElementById('back-btn').classList.toggle('hidden', !isStage2);
+window.addEventListener('hashchange', () => location.reload());
+
+loadCompositionSidebar();
+
+if (isStage2) {
+    const compNameInput = document.getElementById('comp-name');
+    const compSaveBtn = document.getElementById('comp-save-btn');
+    const compErrorBox = document.getElementById('comp-error-box');
+    const gridEl = document.getElementById('ingredient-grid');
+    const gridCountEl = document.getElementById('lib-grid-count');
+    const popover = document.getElementById('ingredient-popover');
+
+    let ALL_INGREDIENTS = [];
+    let INGREDIENT_BY_NAME = {};
+
+    const selectedFilters = {
+        accords: new Set(),
+        seasons: new Set(),
+        times: new Set(),
+        moods: new Set()
+    };
+
+    // 조합 상태: 각 슬롯은 향료 name(영문) 배열
+    const composition = { top: [], middle: [], base: [] };
+
+    function showCompError(msg) {
+        compErrorBox.textContent = msg;
+        compErrorBox.classList.remove('hidden');
+    }
+    function clearCompError() {
+        compErrorBox.classList.add('hidden');
+    }
+
+    // 문자열을 해시해서 일관된 파스텔 색상을 만든다 (어코드별 색상 구분용)
+    function accordColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const hue = Math.abs(hash) % 360;
+        return `hsl(${hue}, 55%, 62%)`;
+    }
+
+    function renderFilterGroup(containerId, options, selectedSet) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = options.map(opt => `<button type="button" class="filter-chip" data-value="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`).join('');
+        container.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const value = chip.dataset.value;
+                chip.classList.toggle('selected');
+                if (chip.classList.contains('selected')) selectedSet.add(value);
+                else selectedSet.delete(value);
+                renderGrid();
+            });
+        });
+    }
+
+    function clearAllFilters() {
+        Object.values(selectedFilters).forEach(s => s.clear());
+        document.querySelectorAll('.filter-chip.selected').forEach(c => c.classList.remove('selected'));
+        renderGrid();
+    }
+
+    function matchesFilters(ing) {
+        if (selectedFilters.accords.size && !ing.accords.some(a => selectedFilters.accords.has(a))) return false;
+        if (selectedFilters.seasons.size && !ing.seasons.some(s => selectedFilters.seasons.has(s))) return false;
+        if (selectedFilters.times.size && !ing.times.some(t => selectedFilters.times.has(t))) return false;
+        if (selectedFilters.moods.size && !ing.moods.some(m => selectedFilters.moods.has(m))) return false;
+        return true;
+    }
+
+    function renderGrid() {
+        const filtered = ALL_INGREDIENTS.filter(matchesFilters);
+        gridCountEl.textContent = `${filtered.length}개의 향료`;
+
+        if (filtered.length === 0) {
+            gridEl.innerHTML = '<div class="ingredient-empty">조건에 맞는 향료가 없어요. 필터를 조정해보세요.</div>';
+            return;
+        }
+
+        gridEl.innerHTML = filtered.map(ing => {
+            const color = accordColor(ing.accords[0] || ing.name);
+            return `
+            <div class="ingredient-card" data-name="${escapeHtml(ing.name)}">
+                <div class="ingredient-swatch" style="background:${color}"></div>
+                <div class="ingredient-card-name">${escapeHtml(ing.name)}</div>
+                <div class="ingredient-card-korean">${escapeHtml(ing.korean_name)}</div>
+                <div class="ingredient-card-accords">${escapeHtml(ing.accords.slice(0, 2).join(' · '))}</div>
+            </div>`;
+        }).join('');
+
+        gridEl.querySelectorAll('.ingredient-card').forEach(card => {
+            card.addEventListener('mouseenter', () => openPopover(card));
+            card.addEventListener('mouseleave', scheduleHidePopover);
+        });
+    }
+
+    // ---- 팝오버 (호버 상세 + 담기) ----
+    let hideTimer = null;
+    function scheduleHidePopover() {
+        hideTimer = setTimeout(() => popover.classList.remove('visible'), 180);
+    }
+    function cancelHidePopover() {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    }
+    popover.addEventListener('mouseenter', cancelHidePopover);
+    popover.addEventListener('mouseleave', scheduleHidePopover);
+
+    function openPopover(card) {
+        cancelHidePopover();
+        const name = card.dataset.name;
+        const ing = INGREDIENT_BY_NAME[name];
+        if (!ing) return;
+
+        const maxScore = 5;
+        const barRow = (label, key) => `
+            <div class="popover-bar-row">
+                <span class="popover-bar-label">${label}</span>
+                <div class="popover-bar-track"><div class="popover-bar-fill" style="width:${(ing.notes[key] / maxScore) * 100}%"></div></div>
+            </div>`;
+
+        popover.innerHTML = `
+            <div class="popover-header">
+                <span class="popover-name">${escapeHtml(ing.name)}</span>
+                <span class="popover-korean">${escapeHtml(ing.korean_name)}</span>
+            </div>
+            <div class="popover-tag-row">
+                ${ing.accords.map(a => `<span class="popover-tag">${escapeHtml(a)}</span>`).join('')}
+            </div>
+            <div class="popover-summary">${escapeHtml(ing.summary)}</div>
+            <div class="popover-meta-row">
+                <span>계절: ${escapeHtml(ing.seasons.join(', '))}</span>
+                <span>시간대: ${escapeHtml(ing.times.join(', '))}</span>
+                <span>무드: ${escapeHtml(ing.moods.join(', '))}</span>
+            </div>
+            <div class="popover-bars">
+                ${barRow('Top', 'top')}
+                ${barRow('Middle', 'middle')}
+                ${barRow('Base', 'base')}
+            </div>
+            <div class="popover-add-row">
+                <button type="button" class="popover-add-btn" data-slot="top">Top</button>
+                <button type="button" class="popover-add-btn" data-slot="middle">Middle</button>
+                <button type="button" class="popover-add-btn" data-slot="base">Base</button>
+            </div>
+        `;
+
+        popover.querySelectorAll('.popover-add-btn').forEach(btn => {
+            const slot = btn.dataset.slot;
+            if (composition[slot].includes(name)) {
+                btn.classList.add('added');
+                btn.textContent = `${btn.textContent} ✓`;
+            }
+            btn.addEventListener('click', () => addToComposition(name, slot, btn));
+        });
+
+        const rect = card.getBoundingClientRect();
+        popover.style.display = 'flex';
+        popover.classList.add('visible');
+
+        // 화면 밖으로 나가지 않도록 위치 보정
+        const popW = 300;
+        let left = rect.right + 12;
+        if (left + popW > window.innerWidth - 12) left = rect.left - popW - 12;
+        if (left < 12) left = 12;
+        let top = rect.top;
+        const popH = popover.offsetHeight || 360;
+        if (top + popH > window.innerHeight - 12) top = Math.max(12, window.innerHeight - popH - 12);
+
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`;
+    }
+
+    function addToComposition(name, slot, btnEl) {
+        if (composition[slot].includes(name)) return;
+        composition[slot].push(name);
+        if (btnEl) {
+            btnEl.classList.add('added');
+            btnEl.textContent = `${btnEl.textContent} ✓`;
+        }
+        renderCompPanel();
+    }
+
+    function removeFromComposition(name, slot) {
+        composition[slot] = composition[slot].filter(n => n !== name);
+        renderCompPanel();
+    }
+
+    function renderCompPanel() {
+        ['top', 'middle', 'base'].forEach(slot => {
+            const listEl = document.getElementById(`comp-${slot}-list`);
+            if (composition[slot].length === 0) {
+                listEl.innerHTML = '<div class="comp-slot-empty">아직 담긴 향료가 없어요.</div>';
+                return;
+            }
+            listEl.innerHTML = composition[slot].map(name => {
+                const ing = INGREDIENT_BY_NAME[name] || { korean_name: '' };
+                return `
+                <div class="comp-slot-item" data-name="${escapeHtml(name)}" data-slot="${slot}">
+                    <span><span class="comp-slot-item-name">${escapeHtml(name)}</span><span class="comp-slot-item-korean">${escapeHtml(ing.korean_name)}</span></span>
+                    <button type="button" class="comp-slot-remove" title="제거">✕</button>
+                </div>`;
+            }).join('');
+
+            listEl.querySelectorAll('.comp-slot-remove').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const item = e.target.closest('.comp-slot-item');
+                    removeFromComposition(item.dataset.name, item.dataset.slot);
+                });
+            });
+        });
+    }
+
+    function loadExistingComposition() {
+        const data = Store.get(compositionId);
+        if (!data) { showCompError('조합을 찾을 수 없습니다. (이 브라우저에 저장된 조합만 열 수 있어요)'); return; }
+        compNameInput.value = data.name;
+        composition.top = data.top || [];
+        composition.middle = data.middle || [];
+        composition.base = data.base || [];
+        renderCompPanel();
+    }
+
+    async function initStage2() {
+        let metaData;
+        try {
+            ALL_INGREDIENTS = await loadIngredientsCsv();
+            metaData = buildMeta(ALL_INGREDIENTS);
+        } catch (err) {
+            showCompError('향료 데이터를 불러오지 못했습니다: ' + err.message);
+            return;
+        }
+        ALL_INGREDIENTS.forEach(ing => { INGREDIENT_BY_NAME[ing.name] = ing; });
+
+        renderFilterGroup('filter-accords', metaData.accords, selectedFilters.accords);
+        renderFilterGroup('filter-seasons', metaData.seasons, selectedFilters.seasons);
+        renderFilterGroup('filter-times', metaData.times, selectedFilters.times);
+        renderFilterGroup('filter-moods', metaData.moods, selectedFilters.moods);
+
+        document.getElementById('filter-clear-btn').addEventListener('click', clearAllFilters);
+
+        renderGrid();
+        renderCompPanel();
+
+        if (compositionId) {
+            await loadExistingComposition();
+        }
+
+        compSaveBtn.addEventListener('click', () => {
+            clearCompError();
+            const name = compNameInput.value.trim();
+            if (!name) { showCompError('조합 이름을 입력해주세요.'); return; }
+            if (!composition.top.length && !composition.middle.length && !composition.base.length) {
+                showCompError('향료를 하나 이상 담아주세요.');
+                return;
+            }
+            try {
+                const id = Store.save({
+                    id: compositionId || null,
+                    name,
+                    top: composition.top,
+                    middle: composition.middle,
+                    base: composition.base
+                });
+                compositionId = id;
+                loadCompositionSidebar();
+                history.replaceState(null, '', '#/stage2/' + id);
+            } catch (err) {
+                showCompError(err.message);
+            }
+        });
+    }
+
+    initStage2();
+}
+
+</script>
+</body>
+</html>
